@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KMITL Neural Scanner — Thanapoom</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
+<style>
+  :root {
+    --k-navy:   #0A1628;
+    --k-navy2:  #0F1F3D;
+    --k-navy3:  #162545;
+    --k-gold:   #C8972A;
+    --k-gold2:  #E8B84B;
+    --k-gold3:  #F5D080;
+    --k-gold-dim: rgba(200,151,42,0.18);
+    --k-gold-line: rgba(200,151,42,0.35);
+    --k-text:   #EEE8D5;
+    --k-muted:  rgba(238,232,213,0.45);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+
+  body {
+    background: #060e1a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px;
+    font-family: 'Inter', sans-serif;
+  }
+
+  .root {
+    background: var(--k-navy);
+    border-radius: 20px;
+    overflow: hidden;
+    color: var(--k-text);
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    width: 100%;
+    max-width: 900px;
+    min-height: 620px;
+    border: 1px solid rgba(200,151,42,0.12);
+  }
+
+  .left {
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    border-right: 1px solid var(--k-gold-line);
+  }
+
+  .right {
+    padding: 22px;
+    background: var(--k-navy2);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .kmitl-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--k-gold-line);
+    background: var(--k-gold-dim);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--k-gold2);
+  }
+  .kmitl-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--k-gold);
+    animation: blink 1.8s infinite;
+    flex-shrink: 0;
+  }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Glass Toggle */
+  .glass-toggle-wrap {
+    position: relative;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 5px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: hidden;
+  }
+  .glass-pill {
+    position: absolute;
+    top: 5px; left: 5px;
+    border-radius: 10px;
+    pointer-events: none;
+    transition: left 0.38s cubic-bezier(0.34,1.4,0.64,1), width 0.38s cubic-bezier(0.34,1.4,0.64,1);
+    overflow: hidden;
+  }
+  .glass-pill-inner {
+    width: 100%; height: 100%;
+    background: var(--k-gold-dim);
+    border: 1px solid var(--k-gold-line);
+    border-radius: 10px;
+    position: relative;
+  }
+  .glass-pill-inner::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,0.12) 0%, transparent 60%);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .mode-btn {
+    position: relative; z-index: 1;
+    padding: 10px 14px;
+    border: none; background: transparent;
+    color: var(--k-muted);
+    font-family: 'Inter', sans-serif;
+    font-size: 13px; font-weight: 500;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: color 0.2s;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    white-space: nowrap;
+  }
+  .mode-btn.active { color: var(--k-gold2); }
+
+  /* Video Wrap */
+  .video-wrap {
+    position: relative;
+    background: var(--k-navy3);
+    border-radius: 14px;
+    border: 1px solid rgba(200,151,42,0.15);
+    overflow: hidden;
+    aspect-ratio: 4/3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+  }
+  #wc-canvas { width:100%; height:100%; object-fit:cover; display:none; }
+
+  .idle-wrap {
+    display: flex; flex-direction: column;
+    align-items: center; gap: 10px;
+    text-align: center; padding: 20px;
+  }
+  .idle-ring {
+    width: 60px; height: 60px;
+    border-radius: 50%;
+    border: 1.5px solid var(--k-gold-line);
+    display: flex; align-items: center; justify-content: center;
+    color: var(--k-gold); font-size: 26px;
+  }
+  .idle-title { font-size: 14px; font-weight: 500; color: rgba(238,232,213,0.7); }
+  .idle-sub   { font-size: 12px; color: var(--k-muted); line-height: 1.6; }
+
+  .scan-line {
+    position: absolute; left:0; right:0; height:1px;
+    background: linear-gradient(90deg, transparent, var(--k-gold2), transparent);
+    animation: scanY 2.6s linear infinite;
+    display: none; opacity: 0.6;
+  }
+  @keyframes scanY { 0%{top:0%} 100%{top:100%} }
+
+  .corner { position:absolute; width:16px; height:16px; border-color:var(--k-gold); border-style:solid; display:none; }
+  .c-tl{top:10px;left:10px;border-width:1.5px 0 0 1.5px;}
+  .c-tr{top:10px;right:10px;border-width:1.5px 1.5px 0 0;}
+  .c-bl{bottom:10px;left:10px;border-width:0 0 1.5px 1.5px;}
+  .c-br{bottom:10px;right:10px;border-width:0 1.5px 1.5px 0;}
+
+  .fps-pill {
+    position:absolute; top:10px; left:10px;
+    background: rgba(10,22,40,0.7);
+    border: 1px solid var(--k-gold-line);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 11px; font-family: monospace;
+    color: var(--k-gold2); display: none;
+  }
+
+  #upload-zone {
+    width:100%; height:100%;
+    display:none; flex-direction:column;
+    align-items:center; justify-content:center;
+    gap:10px; cursor:pointer;
+    color:var(--k-muted); font-size:13px; padding:16px;
+  }
+  #upload-zone:hover { background: rgba(200,151,42,0.04); }
+  #upload-zone i { font-size: 30px; color: var(--k-gold); }
+  #upload-zone img { max-width:100%; max-height:100%; object-fit:contain; display:none; border-radius:8px; }
+  #file-input { display: none; }
+
+  /* Cam Button */
+  .cam-btn {
+    position: relative;
+    width: 100%; padding: 14px;
+    border-radius: 12px;
+    border: 1px solid var(--k-gold-line);
+    background: var(--k-gold-dim);
+    color: var(--k-gold2);
+    font-family: 'Inter', sans-serif;
+    font-size: 14px; font-weight: 600;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    transition: all 0.2s;
+    overflow: hidden;
+    letter-spacing: 0.02em;
+  }
+  .cam-btn::before {
+    content:'';
+    position:absolute; inset:0;
+    background: linear-gradient(180deg, rgba(255,255,255,0.1) 0%, transparent 50%);
+    pointer-events: none;
+  }
+  .cam-btn:hover { background: rgba(200,151,42,0.28); border-color: rgba(200,151,42,0.55); }
+  .cam-btn:active { transform: scale(0.98); }
+  .cam-btn.off {
+    background: rgba(255,80,80,0.08);
+    border-color: rgba(255,100,100,0.3);
+    color: #ff8888;
+  }
+  .cam-btn i { font-size: 18px; }
+
+  /* Glass Slider */
+  .slider-row {
+    position: relative;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.07);
+    background: rgba(255,255,255,0.04);
+    overflow: hidden;
+  }
+  .slider-row::after {
+    content:'';
+    position:absolute; top:0; left:0; right:0; height:50%;
+    background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent);
+    pointer-events: none; border-radius: 12px 12px 0 0;
+  }
+  .slider-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .slider-label { font-size:11px; font-weight:500; letter-spacing:0.08em; text-transform:uppercase; color:var(--k-muted); }
+  .slider-val { font-size:13px; font-weight:600; color:var(--k-gold2); font-family:monospace; }
+  .glass-slider-track {
+    position:relative; height:6px; border-radius:99px;
+    background: rgba(255,255,255,0.08);
+    cursor: pointer;
+  }
+  .glass-slider-fill {
+    position:absolute; top:0; left:0; height:100%;
+    background: linear-gradient(90deg, var(--k-gold), var(--k-gold2));
+    border-radius: 99px;
+  }
+  .glass-handle {
+    position:absolute; top:50%; transform:translate(-50%,-50%);
+    width:18px; height:18px; border-radius:50%;
+    background: var(--k-navy2);
+    border: 2px solid var(--k-gold2);
+    cursor: grab;
+  }
+  .glass-handle-lens {
+    position:absolute; top:50%; transform:translate(-50%,-50%);
+    width:50px; height:22px; border-radius:11px;
+    border: 1px solid var(--k-gold-line);
+    background: var(--k-gold-dim);
+    pointer-events: none;
+    display:flex; align-items:center; justify-content:center;
+    font-size:11px; font-weight:600; color:var(--k-gold2); font-family:monospace;
+  }
+
+  /* Right panel */
+  .panel-label {
+    font-size:10px; font-weight:700; letter-spacing:0.14em;
+    text-transform:uppercase; color:var(--k-gold);
+    display:flex; align-items:center; gap:6px;
+  }
+  .panel-label i { font-size: 14px; }
+
+  .feed-box {
+    flex:1;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(200,151,42,0.1);
+    border-radius: 12px;
+    padding: 12px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 8px;
+    min-height: 120px;
+  }
+  .feed-idle { font-size:12px; color:var(--k-muted); text-align:center; margin:auto; line-height:1.7; }
+
+  .res-card {
+    border-radius: 9px; padding: 10px 12px;
+    border: 1px solid rgba(200,151,42,0.12);
+    background: rgba(200,151,42,0.05);
+  }
+  .res-card.top {
+    border-color: rgba(200,151,42,0.35);
+    background: rgba(200,151,42,0.12);
+  }
+  .res-header { display:flex; justify-content:space-between; margin-bottom:6px; }
+  .res-name { font-size:12px; font-weight:500; color:var(--k-text); }
+  .res-pct  { font-size:12px; font-weight:700; font-family:monospace; color:var(--k-gold2); }
+  .res-card.top .res-pct { color: var(--k-gold3); }
+  .res-bg   { height:3px; border-radius:99px; background:rgba(255,255,255,0.07); }
+  .res-fill { height:100%; border-radius:99px; background:var(--k-gold); transition:width 0.3s; }
+  .res-card.top .res-fill { background: var(--k-gold2); }
+
+  .tele-box {
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px; padding: 14px;
+  }
+  .tele-head { font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:rgba(238,232,213,0.25); margin-bottom:10px; }
+  .tele-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tele-k { font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:rgba(238,232,213,0.28); margin-bottom:2px; }
+  .tele-v { font-size:12px; font-family:monospace; color:rgba(238,232,213,0.65); }
+  .tele-v.gold  { color: var(--k-gold2); }
+  .tele-v.red   { color: #ff7070; }
+  .tele-v.green { color: #6fdc9e; }
+
+  @media (max-width: 680px) {
+    .root { grid-template-columns: 1fr; }
+    .right { border-top: 1px solid var(--k-gold-line); }
+  }
+</style>
+</head>
+<body>
+
+<div class="root">
+  <!-- LEFT -->
+  <div class="left">
+    <div class="kmitl-badge">
+      <div class="kmitl-dot"></div>
+      KMITL · Automation Engineering · Neural Scanner
+    </div>
+
+    <div class="glass-toggle-wrap" id="toggle-wrap">
+      <div class="glass-pill" id="gpill"><div class="glass-pill-inner"></div></div>
+      <button class="mode-btn active" id="btn-wc" onclick="setMode('webcam')">
+        <i class="ti ti-camera"></i> กล้องวิดีโอสด
+      </button>
+      <button class="mode-btn" id="btn-up" onclick="setMode('upload')">
+        <i class="ti ti-photo-up"></i> อัปโหลดรูปภาพ
+      </button>
+    </div>
+
+    <div class="video-wrap" id="vwrap">
+      <canvas id="wc-canvas"></canvas>
+
+      <div id="upload-zone" onclick="document.getElementById('file-input').click()">
+        <img id="prev-img" alt="preview">
+        <i class="ti ti-cloud-upload" id="upicon"></i>
+        <span id="uptext">คลิกเพื่อเลือกรูปภาพ</span>
+        <input type="file" id="file-input" accept="image/*" onchange="handleFile(event)">
+      </div>
+
+      <div class="idle-wrap" id="idle">
+        <div class="idle-ring"><i class="ti ti-cpu-2"></i></div>
+        <p class="idle-title">Neural Network รอเปิดใช้งาน</p>
+        <p class="idle-sub">กดปุ่มด้านล่างเพื่อประมวลผล</p>
+      </div>
+
+      <div class="scan-line" id="sline"></div>
+      <div class="corner c-tl" id="c1"></div>
+      <div class="corner c-tr" id="c2"></div>
+      <div class="corner c-bl" id="c3"></div>
+      <div class="corner c-br" id="c4"></div>
+      <div class="fps-pill" id="fpspill">00 FPS</div>
+    </div>
+
+    <button class="cam-btn" id="cambtn" onclick="toggleCam()">
+      <i class="ti ti-camera" id="camicon"></i>
+      <span id="camlabel">เริ่มการทำงานระบบ AI</span>
+    </button>
+
+    <div class="slider-row">
+      <div class="slider-top">
+        <span class="slider-label">Confidence filter</span>
+        <span class="slider-val" id="conf-val">40%</span>
+      </div>
+      <div class="glass-slider-track" id="track"
+           onmousedown="startDrag(event)"
+           ontouchstart="startDragT(event)">
+        <div class="glass-slider-fill" id="sfill" style="width:40%"></div>
+        <div class="glass-handle" id="shandle" style="left:40%"></div>
+        <div class="glass-handle-lens" id="slens" style="left:40%">40%</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right">
+    <p class="panel-label"><i class="ti ti-brain"></i> Neural Analysis Feed</p>
+    <p style="font-size:11px;color:rgba(238,232,213,0.28);margin-top:-10px">ผลการวิเคราะห์โมเดล Teachable Machine</p>
+
+    <div class="feed-box" id="feedbox">
+      <p class="feed-idle" id="feedidle">รอสัญญาณอินพุต...<br>กดเริ่มกล้องหรืออัปโหลดรูปภาพ</p>
+    </div>
+
+    <div class="tele-box">
+      <p class="tele-head">Hardware Telemetry</p>
+      <div class="tele-grid">
+        <div><div class="tele-k">Engine</div><div class="tele-v red" id="t-eng">OFFLINE</div></div>
+        <div><div class="tele-k">Input</div><div class="tele-v gold" id="t-inp">WEBCAM</div></div>
+        <div><div class="tele-k">Frames</div><div class="tele-v" id="t-fr">0000</div></div>
+        <div><div class="tele-k">Facing</div><div class="tele-v gold" id="t-fc">FRONT</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+<script>
+const MODEL_URL = "https://teachablemachine.withgoogle.com/models/mVfnLjcBf/";
+let model, webcam, maxPredictions;
+let running = false, mode = 'webcam';
+let frameCount = 0, fpsTimer = Date.now(), fps = 0;
+let confVal = 40;
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn-wc').classList.toggle('active', m === 'webcam');
+  document.getElementById('btn-up').classList.toggle('active', m === 'upload');
+  movePill(m === 'webcam' ? 'btn-wc' : 'btn-up');
+  const wc = document.getElementById('wc-canvas');
+  const up = document.getElementById('upload-zone');
+  const cb = document.getElementById('cambtn');
+  if (m === 'webcam') {
+    wc.style.display = running ? 'block' : 'none';
+    up.style.display = 'none';
+    cb.style.display = 'flex';
+    document.getElementById('t-inp').textContent = 'WEBCAM';
+    document.getElementById('t-fc').textContent = 'FRONT';
+    if (!running) document.getElementById('idle').style.display = 'flex';
+  } else {
+    if (running) stopCam();
+    wc.style.display = 'none';
+    up.style.display = 'flex';
+    cb.style.display = 'none';
+    document.getElementById('t-inp').textContent = 'IMAGE';
+    document.getElementById('t-fc').textContent = 'N/A';
+    document.getElementById('idle').style.display = 'flex';
+  }
+}
+
+function movePill(btnId) {
+  const wrap = document.getElementById('toggle-wrap');
+  const btn  = document.getElementById(btnId);
+  const pill = document.getElementById('gpill');
+  const wr = wrap.getBoundingClientRect();
+  const br = btn.getBoundingClientRect();
+  pill.style.left   = (br.left - wr.left - 5) + 'px';
+  pill.style.width  = br.width + 'px';
+  pill.style.height = br.height + 'px';
+  pill.style.top    = '5px';
+}
+
+async function toggleCam() {
+  if (!running) await startCam(); else stopCam();
+}
+
+async function startCam() {
+  const btn = document.getElementById('cambtn');
+  document.getElementById('camlabel').textContent = 'กำลังโหลด...';
+  btn.disabled = true;
+  if (!model) {
+    model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+    maxPredictions = model.getTotalClasses();
+  }
+  const canvas = document.getElementById('wc-canvas');
+  webcam = new tmImage.Webcam(400, 300, true);
+  await webcam.setup();
+  await webcam.play();
+  canvas.width  = webcam.canvas.width;
+  canvas.height = webcam.canvas.height;
+  running = true;
+  btn.disabled = false;
+  btn.classList.add('off');
+  document.getElementById('camicon').className = 'ti ti-camera-off';
+  document.getElementById('camlabel').textContent = 'หยุดกล้อง';
+  document.getElementById('idle').style.display = 'none';
+  canvas.style.display = 'block';
+  showOverlay(true);
+  document.getElementById('t-eng').textContent = 'ONLINE';
+  document.getElementById('t-eng').className = 'tele-v green';
+  frameCount = 0; fpsTimer = Date.now();
+  loop();
+}
+
+function stopCam() {
+  running = false;
+  if (webcam) { webcam.stop(); webcam = null; }
+  const btn = document.getElementById('cambtn');
+  btn.classList.remove('off');
+  document.getElementById('camicon').className = 'ti ti-camera';
+  document.getElementById('camlabel').textContent = 'เริ่มการทำงานระบบ AI';
+  document.getElementById('wc-canvas').style.display = 'none';
+  document.getElementById('idle').style.display = 'flex';
+  showOverlay(false);
+  document.getElementById('t-eng').textContent = 'OFFLINE';
+  document.getElementById('t-eng').className = 'tele-v red';
+  document.getElementById('t-fr').textContent = '0000';
+}
+
+function showOverlay(on) {
+  ['c1','c2','c3','c4','sline','fpspill'].forEach(id => {
+    document.getElementById(id).style.display = on ? 'block' : 'none';
+  });
+}
+
+async function loop() {
+  if (!running) return;
+  webcam.update();
+  const canvas = document.getElementById('wc-canvas');
+  canvas.getContext('2d').drawImage(webcam.canvas, 0, 0);
+  await predict(webcam.canvas);
+  frameCount++;
+  const now = Date.now();
+  if (now - fpsTimer >= 1000) {
+    fps = frameCount; frameCount = 0; fpsTimer = now;
+    document.getElementById('fpspill').textContent = String(fps).padStart(2,'0') + ' FPS';
+  }
+  requestAnimationFrame(loop);
+}
+
+async function predict(src) {
+  if (!model) return;
+  const threshold = confVal / 100;
+  const preds = await model.predict(src);
+  const total = parseInt(document.getElementById('t-fr').textContent || '0') + 1;
+  document.getElementById('t-fr').textContent = String(total).padStart(4, '0');
+  preds.sort((a, b) => b.probability - a.probability);
+  const fb = document.getElementById('feedbox');
+  document.getElementById('feedidle').style.display = 'none';
+  fb.innerHTML = '';
+  preds.forEach((p, i) => {
+    const pct = Math.round(p.probability * 100);
+    const isTop = i === 0;
+    const card = document.createElement('div');
+    card.className = 'res-card' + (isTop ? ' top' : '');
+    if (!isTop && p.probability < threshold) card.style.opacity = '0.35';
+    card.innerHTML = `
+      <div class="res-header">
+        <span class="res-name">${p.className}</span>
+        <span class="res-pct">${pct}%</span>
+      </div>
+      <div class="res-bg"><div class="res-fill" style="width:${pct}%"></div></div>`;
+    fb.appendChild(card);
+  });
+}
+
+async function handleFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  const img = document.getElementById('prev-img');
+  img.src = url;
+  img.style.display = 'block';
+  document.getElementById('upicon').style.display = 'none';
+  document.getElementById('uptext').style.display = 'none';
+  document.getElementById('idle').style.display = 'none';
+  showOverlay(true);
+  if (!model) {
+    model = await tmImage.load(MODEL_URL + "model.json", MODEL_URL + "metadata.json");
+    maxPredictions = model.getTotalClasses();
+  }
+  document.getElementById('t-eng').textContent = 'ONLINE';
+  document.getElementById('t-eng').className = 'tele-v green';
+  document.getElementById('t-fr').textContent = '0001';
+  img.onload = () => predict(img);
+}
+
+function updateSlider(pct) {
+  pct = Math.max(0, Math.min(100, Math.round(pct)));
+  confVal = pct;
+  document.getElementById('sfill').style.width  = pct + '%';
+  document.getElementById('shandle').style.left = pct + '%';
+  document.getElementById('slens').style.left   = pct + '%';
+  document.getElementById('slens').textContent  = pct + '%';
+  document.getElementById('conf-val').textContent = pct + '%';
+}
+
+function startDrag(e) {
+  e.preventDefault();
+  const track = document.getElementById('track');
+  function onMove(ev) {
+    const r = track.getBoundingClientRect();
+    updateSlider(((ev.clientX - r.left) / r.width) * 100);
+  }
+  function onUp() {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+  }
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+  onMove(e);
+}
+
+function startDragT(e) {
+  const track = document.getElementById('track');
+  function onMove(ev) {
+    const r = track.getBoundingClientRect();
+    updateSlider(((ev.touches[0].clientX - r.left) / r.width) * 100);
+  }
+  function onEnd() {
+    document.removeEventListener('touchmove', onMove);
+    document.removeEventListener('touchend', onEnd);
+  }
+  document.addEventListener('touchmove', onMove, { passive: true });
+  document.addEventListener('touchend', onEnd);
+}
+
+window.addEventListener('load', () => {
+  document.getElementById('upload-zone').style.display = 'none';
+  setTimeout(() => movePill('btn-wc'), 100);
+});
+</script>
+</body>
+</html>
